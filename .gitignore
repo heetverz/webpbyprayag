@@ -1,0 +1,5 @@
+# made on each computer, private: never upload
+server/cert/
+# local settings (may hold a PIN); see config.example.json
+config.json
+*.tmp

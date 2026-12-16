@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bulk Image to WebP Converter</title>
+<link rel="icon" href="assets/verz-logo.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="https://verzdesign.com" target="_blank" rel="noopener" aria-label="Verz Design">
+      <img src="assets/verz-logo.png" alt="verzdesign" width="160" height="32">
+    </a>
+    <div class="app-name">
+      <strong>Bulk Image to WebP Converter</strong>
+      <span>Version 1.0.0</span>
+    </div>
+    <button type="button" class="net" id="netChip" hidden title="Other devices on this network can open this address">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.8 16a5 5 0 0 1 6.4 0"/><circle cx="12" cy="19.2" r="1.3"/></svg>
+      <span id="netUrl"></span>
+    </button>
+    <div class="engine" id="engine" role="status"><i></i><span>Checking engine…</span></div>
+  </div>
+</header>
+
+<div class="preview-note" id="previewNote" hidden>
+  Preview mode: this page was opened as a file, so it uses sample data and no files are touched. Run start.bat, or open the web version.
+</div>
+
+<main class="wrap">
+  <section class="intro">
+    <h1>Convert JPG and PNG to WebP, right on this computer.</h1>
+    <p>Choose a folder or a ZIP file. Images are resized to fit inside your maximum size, never cropped or stretched, and saved next to the originals in a <b>webp</b> folder (or in a new ZIP). Nothing is uploaded.</p>
+  </section>
+
+  <div class="layout">
+    <!-- ============ SETTINGS COLUMN ============ -->
+    <div class="settings">
+
+      <section class="group" id="g-source" aria-labelledby="h-source">
+        <h2 id="h-source"><span class="step">1</span>Choose images</h2>
+        <div class="card">
+          <div class="row pick">
+            <button type="button" class="btn-pick" id="btnChoose">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4.5l2 2H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+              Choose folder…
+            </button>
+            <button type="button" class="btn-quiet" id="btnZip" title="Convert the images inside a .zip file into a new ZIP">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M11 3v2h2v2h-2v2h2v2h-2v2.5"/><rect x="10" y="13.5" width="4" height="4" rx="1"/></svg>
+              Choose ZIP…
+            </button>
+            <input type="file" id="zipInput" accept=".zip,application/zip,application/x-zip-compressed" hidden>
+            <button type="button" class="btn-quiet" id="btnPaste">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4.5h6V3H9z"/></svg>
+              Paste path
+            </button>
+          </div>
+          <label class="row field path-field" for="srcPath">
+            <span class="lbl">Path</span>
+            <input id="srcPath" type="text" spellcheck="false" autocomplete="off" placeholder="D:\Shopify\products">
+            <button type="button" class="clear" id="btnClear" aria-label="Clear path" hidden>×</button>
+          </label>
+          <p class="path-note" id="pathNote" hidden></p>
+          <label class="row" for="optRecursive">
+            <span class="lbl">Include subfolders</span>
+            <input id="optRecursive" type="checkbox" class="switch" checked>
+          </label>
+        </div>
+
+        <div class="scan" id="scanSummary" hidden></div>
+      </section>
+
+      <section class="group" id="g-output" aria-labelledby="h-output">
+        <h2 id="h-output"><span class="step">2</span>Save to</h2>
+        <div class="card">
+          <div class="tree" id="tree" aria-label="Where files will be saved"></div>
+          <div class="row">
+            <span class="lbl">If a WebP already exists<small>Names are never changed</small></span>
+            <div class="seg small" role="radiogroup" aria-label="Existing files">
+              <button type="button" role="radio" aria-checked="true" data-exist="skip">Skip</button>
+              <button type="button" role="radio" aria-checked="false" data-exist="overwrite">Replace</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="group" id="g-size" aria-labelledby="h-size">
+        <h2 id="h-size"><span class="step">3</span>Size</h2>
+        <div class="card">
+          <label class="row" for="optResize">
+            <span class="lbl">Resize large images</span>
+            <input id="optResize" type="checkbox" class="switch" checked>
+          </label>
+          <div class="row dims" data-resize>
+            <label for="maxW"><span>Max width</span><input id="maxW" type="number" min="1" max="16383" value="2000" inputmode="numeric"><em>px</em></label>
+            <span class="x" aria-hidden="true">×</span>
+            <label for="maxH"><span>Max height</span><input id="maxH" type="number" min="1" max="16383" value="2000" inputmode="numeric" disabled><em>px</em></label>
+          </div>
+          <label class="row" for="optLimitH" data-resize>
+            <span class="lbl">Limit height too<small>Off: only the width is limited (best for Shopify)</small></span>
+            <input id="optLimitH" type="checkbox" class="switch">
+          </label>
+          <div class="row locked" data-resize>
+            <span class="lbl">Only shrink images larger than the max size<small>Always on: smaller images keep their own size, never enlarged</small></span>
+            <svg class="lock" viewBox="0 0 24 24" aria-label="Always on"><rect x="5" y="10" width="14" height="10" rx="2.5"/><path d="M8 10V7.5a4 4 0 0 1 8 0V10"/></svg>
+          </div>
+          <div class="row locked">
+            <span class="lbl">Keep aspect ratio, never crop<small>Always on: the whole image is kept</small></span>
+            <svg class="lock" viewBox="0 0 24 24" aria-label="Always on"><rect x="5" y="10" width="14" height="10" rx="2.5"/><path d="M8 10V7.5a4 4 0 0 1 8 0V10"/></svg>
+          </div>
+          <div class="fit" id="fitPreview" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <section class="group" id="g-quality" aria-labelledby="h-quality">
+        <h2 id="h-quality"><span class="step">4</span>Quality</h2>
+        <div class="card">
+          <div class="row slider-row">
+            <label class="lbl" for="quality">WebP quality</label>
+            <output id="qualityOut" for="quality">90%</output>
+            <input id="quality" type="range" min="1" max="100" value="90">
+          </div>
+          <label class="row" for="optSmallQ">
+            <span class="lbl">Best quality for small images<small>Images under <input id="smallKB" type="number" min="1" value="300" class="inline-num" aria-label="Size limit in KB"> KB: highest quality that stays smaller than the original</small></span>
+            <input id="optSmallQ" type="checkbox" class="switch" checked>
+          </label>
+          <label class="row" for="optAlpha">
+            <span class="lbl">Keep PNG transparency<small>Off fills transparent areas with white</small></span>
+            <input id="optAlpha" type="checkbox" class="switch" checked>
+          </label>
+          <details class="row adv">
+            <summary>Speed settings</summary>
+            <label class="sub" for="optParallel"><span>Images at the same time</span>
+              <select id="optParallel"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>6</option></select></label>
+            <label class="sub" for="optBatch"><span>Update results every</span>
+              <select id="optBatch"><option>10</option><option>25</option><option selected>50</option><option>100</option></select></label>
+          </details>
+        </div>
+      </section>
+    </div>
+
+    <!-- ============ STAGE ============ -->
+    <aside class="stage" id="stage" aria-live="polite">
+
+      <!-- idle -->
+      <div class="pane" data-state="idle">
+        <button type="button" class="drop" id="drop">
+          <svg viewBox="0 0 96 96" aria-hidden="true" class="drop-art">
+            <path d="M12 26a6 6 0 0 1 6-6h18l7 7h35a6 6 0 0 1 6 6v39a6 6 0 0 1-6 6H18a6 6 0 0 1-6-6z" class="p1"/>
+            <rect x="30" y="34" width="44" height="34" rx="5" class="p2"/>
+            <path d="M36 62l10-12 7 8 5-6 10 10H36z" class="p3"/><circle cx="44" cy="44" r="4" class="p3"/>
+          </svg>
+          <span class="drop-t" id="dropTitle">Choose a folder, or drop a folder or ZIP here</span>
+          <span class="drop-s" id="dropSub">JPG, JPEG and PNG are converted, existing WebP files are copied. Originals are never changed.</span>
+        </button>
+        <div class="ready" id="ready">
+          <div class="ready-n"><b id="readyCount">0</b><span id="readyLabel">images ready</span></div>
+          <button type="button" class="btn-primary" id="btnStart" disabled>Convert images</button>
+        </div>
+      </div>
+
+      <!-- running -->
+      <div class="pane" data-state="running" hidden>
+        <div class="ring-wrap">
+          <svg class="ring" viewBox="0 0 200 200" aria-hidden="true">
+            <circle cx="100" cy="100" r="86" class="ring-bg"/>
+            <circle cx="100" cy="100" r="86" class="ring-fg" id="ringFg"/>
+          </svg>
+          <div class="ring-c"><b id="pct">0%</b><span id="runState">Converting</span></div>
+        </div>
+        <div class="now" id="nowFile">Starting…</div>
+        <dl class="counts">
+          <div><dt>Done</dt><dd id="cDone">0</dd></div>
+          <div><dt>Left</dt><dd id="cLeft">0</dd></div>
+          <div><dt>Failed</dt><dd id="cFail">0</dd></div>
+        </dl>
+        <p class="eta" id="eta">&nbsp;</p>
+        <div class="ctrls">
+          <button type="button" class="round" id="btnPause" aria-label="Pause"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg><span>Pause</span></button>
+          <button type="button" class="round" id="btnResume" aria-label="Resume" hidden><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg><span>Resume</span></button>
+          <button type="button" class="round danger" id="btnCancel" aria-label="Cancel"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg><span>Cancel</span></button>
+        </div>
+      </div>
+
+      <!-- done -->
+      <div class="pane" data-state="done" hidden>
+        <p class="done-kicker" id="doneKicker">Finished</p>
+        <h2 class="done-h" id="doneHead"></h2>
+        <p class="done-sub" id="doneSub"></p>
+        <div class="check" id="checkBox"></div>
+        <div class="check warn" id="biggerBox" hidden></div>
+        <div class="sizes">
+          <div class="size-row"><span>Before</span><div class="bar"><i id="barBefore"></i></div><b id="sBefore"></b></div>
+          <div class="size-row"><span>After</span><div class="bar acc"><i id="barAfter"></i></div><b id="sAfter"></b></div>
+        </div>
+        <div class="done-actions">
+          <button type="button" class="btn-primary" id="btnOpen">Open output folder</button>
+          <button type="button" class="btn-quiet" id="btnNew">Convert more</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ============ RESULTS ============ -->
+  <section class="results" id="results" hidden aria-labelledby="h-results">
+    <div class="res-head">
+      <h2 id="h-results">Report</h2>
+      <div class="res-actions">
+        <button type="button" class="btn-quiet" id="btnCheck">Check again</button>
+        <button type="button" class="btn-quiet" id="btnSaveReport">Save report to folder</button>
+      </div>
+    </div>
+
+    <dl class="totals" id="totals"></dl>
+
+    <div class="res-bar">
+      <div class="seg small" role="tablist" aria-label="Report view">
+        <button type="button" role="tab" aria-selected="true" data-view="folders">By folder</button>
+        <button type="button" role="tab" aria-selected="false" data-view="images">By image</button>
+      </div>
+      <div class="seg small" role="radiogroup" aria-label="Filter" data-images-only>
+        <button type="button" role="radio" aria-checked="true" data-filter="all">All</button>
+        <button type="button" role="radio" aria-checked="false" data-filter="ok">Converted</button>
+        <button type="button" role="radio" aria-checked="false" data-filter="skip">Skipped</button>
+        <button type="button" role="radio" aria-checked="false" data-filter="fail">Failed</button>
+        <button type="button" role="radio" aria-checked="false" data-filter="bigger">Bigger</button>
+      </div>
+      <input type="search" id="q" placeholder="Search" aria-label="Search report">
+    </div>
+
+    <div class="scroll"><table class="tbl" id="tbl"></table></div>
+    <div class="pager" id="pager"></div>
+  </section>
+</main>
+
+<footer class="foot">Made by Verz Design. All conversion happens in your browser, on this computer.</footer>
+
+<!-- Folder browser -->
+<div class="modal" id="modal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+    <header><h3 id="mTitle">Choose a folder</h3><button type="button" class="x-btn" data-close aria-label="Close">×</button></header>
+    <div class="crumbs" id="crumbs"></div>
+    <ul class="dirs" id="dirs"></ul>
+    <footer><span id="mPath" class="mpath"></span><button type="button" class="btn-quiet" data-close>Cancel</button><button type="button" class="btn-primary sm" id="mChoose">Choose this folder</button></footer>
+  </div>
+</div>
+
+<!-- PIN (only for other devices when network sharing has a PIN) -->
+<div class="modal login" id="login" hidden>
+  <form class="sheet pin-sheet" id="loginForm" role="dialog" aria-modal="true" aria-labelledby="pinTitle">
+    <img src="assets/verz-logo.png" alt="verzdesign" width="160" height="32" class="pin-logo">
+    <h3 id="pinTitle">Enter the PIN</h3>
+    <p>This converter runs on another computer. Ask the person who started it for the PIN.</p>
+    <input id="pinInput" type="password" inputmode="numeric" autocomplete="off" aria-label="PIN" required>
+    <p class="pin-err" id="pinErr" role="alert"></p>
+    <button type="submit" class="btn-primary">Open converter</button>
+  </form>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script src="js/webp-converter.js"></script>
+<script src="js/device-backend.js"></script>
+<script src="js/zip.js"></script>
+<script src="js/zip-backend.js"></script>
+<script src="js/api.js"></script>
+<script src="js/folder-browser.js"></script>
+<script src="js/results.js"></script>
+<script src="js/batch-processor.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
