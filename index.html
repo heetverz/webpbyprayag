@@ -82,7 +82,14 @@
         <h2 id="h-output"><span class="step">2</span>Save to</h2>
         <div class="card">
           <div class="tree" id="tree" aria-label="Where files will be saved"></div>
-          <div class="row">
+          <div class="row" id="rowLayout" hidden>
+            <span class="lbl">Save the images as<small id="layoutNote">One ZIP file with every WebP inside</small></span>
+            <div class="seg small" role="radiogroup" aria-label="How to save several images">
+              <button type="button" role="radio" aria-checked="true" data-layout="zip">One ZIP</button>
+              <button type="button" role="radio" aria-checked="false" data-layout="files">Separate files</button>
+            </div>
+          </div>
+          <div class="row" id="rowExisting">
             <span class="lbl">If a WebP already exists<small>Names are never changed</small></span>
             <div class="seg small" role="radiogroup" aria-label="Existing files">
               <button type="button" role="radio" aria-checked="true" data-exist="skip">Skip</button>

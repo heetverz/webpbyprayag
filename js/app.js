@@ -111,10 +111,17 @@
     const cap = scan && scan.zip
       ? 'Saved as a new ZIP, <b>' + esc(scan.outName) + '</b>. Inside it, each folder gets its own webp folder. The original ZIP isn\'t changed.'
       : 'Each folder gets its own webp folder. File names stay the same.';
+    $('rowLayout').hidden = !(scan && scan.files && !scan.single);
+    $('rowExisting').hidden = !!(scan && scan.files);
     if (scan && scan.files) {
       const one = scan.items[0] ? scan.items[0].rel : 'photo.jpg';
+      const separate = W.FilesJob.layout === 'files';
+      $('layoutNote').textContent = separate
+        ? (typeof window.showDirectoryPicker === 'function' ? 'One .webp per image, saved in a folder you choose' : 'One .webp per image, each downloaded')
+        : 'One ZIP file with every WebP inside';
       $('tree').innerHTML = '<span class="cap">' + (scan.single
         ? 'Saved as <b>' + esc(scan.outName) + '</b> (you choose where, or it goes to Downloads). The original isn\'t changed.'
+        : separate ? 'Each image is saved as its own .webp file, with the same name. The originals aren\'t changed.'
         : 'Saved together as <b>' + esc(scan.outName) + '</b> (you choose where, or it goes to Downloads). The originals aren\'t changed.') + '</span>'
         + '<span class="t">' + esc(one) + '</span><span class="arrow">→</span><span class="t w">' + esc(webp(one).replace(/\.webp$/i, '') + '.webp') + '</span>';
       return;
@@ -477,6 +484,7 @@
       const z = state.zipOut;
       cb.insertAdjacentHTML('beforeend', z.error
         ? '<br><span class="warn">The ZIP wasn\'t saved: ' + esc(z.error) + '</span>'
+        : z.separate ? '<br>' + (z.downloaded ? 'Downloaded ' : 'Saved ') + esc(z.name) + (z.downloaded ? ' to your Downloads folder.' : ' in <b>' + esc(z.path.replace(/^the folder /, '')) + '</b>.')
         : '<br>' + (z.downloaded ? 'Downloaded as ' : 'Saved as ') + '<b>' + esc(z.path || z.name) + '</b>.');
     }
     $('btnOpen').textContent = W.api.files ? 'Where is it saved?' : W.api.zip ? (W.api.serverPath ? 'Show the ZIP' : 'Where is the ZIP?') : 'Open output folder';
@@ -518,6 +526,7 @@
     try {
       const r = await W.api.openFolder(state.job.jobId, rel || '');
       toast(r.demo ? 'In the real tool this opens the folder in Explorer.'
+        : W.api.files && state.zipOut && state.zipOut.separate ? (state.zipOut.downloaded ? state.zipOut.name + ' were downloaded to your Downloads folder.' : 'Saved in ' + r.path + '.')
         : W.api.files ? 'Saved as ' + r.path + (state.zipOut && state.zipOut.downloaded ? ' in your Downloads folder.' : ' where you chose to save it.')
         : r.zip ? 'The WebP ZIP was saved as ' + r.path + (state.zipOut && state.zipOut.downloaded ? ' in your Downloads folder.' : ' where you chose to save it.')
         : r.device ? 'Saved on this device in ' + r.path
@@ -563,6 +572,16 @@
     ['maxW', 'maxH', 'optLimitH'].forEach((id) => $(id).addEventListener('input', () => { renderFit(); save(); }));
     ['optSmallQ', 'smallKB', 'optAlpha', 'optParallel', 'optBatch'].forEach((id) => $(id).addEventListener('change', save));
     $('fitPreview').addEventListener('click', (e) => { const li = e.target.closest('li[data-k]'); if (li) { fitSel = +li.dataset.k; renderFit(); } });
+    document.querySelectorAll('[data-layout]').forEach((b) => b.addEventListener('click', () => {
+      document.querySelectorAll('[data-layout]').forEach((x) => x.setAttribute('aria-checked', x === b));
+      W.FilesJob.setLayout(b.dataset.layout);
+      try { localStorage.setItem('webp-layout', b.dataset.layout); } catch (e) { /* ignore */ }
+      renderTree(state.job);
+    }));
+    try {
+      const lay = localStorage.getItem('webp-layout');
+      if (lay) { W.FilesJob.setLayout(lay); document.querySelectorAll('[data-layout]').forEach((x) => x.setAttribute('aria-checked', x.dataset.layout === lay)); }
+    } catch (e) { /* ignore */ }
     document.querySelectorAll('[data-exist]').forEach((b) => b.addEventListener('click', () => { setExisting(b.dataset.exist); save(); }));
 
     $('btnStart').addEventListener('click', () => start());
