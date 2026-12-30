@@ -12,7 +12,9 @@
 
   let files = [];
   let job = null;
-  let saveHandle = null;
+  let saveHandle = null; // single file or ZIP (browser save window)
+  let dirHandle = null;  // folder for separate files
+  let layout = 'zip';    // several images: 'zip' or 'files'
   let savedPath = '';
 
   W.isImageFile = (f) => !!f && (IMG.test(f.name) || /^image\/(jpeg|png|webp)$/.test(f.type));
@@ -37,9 +39,16 @@
     /** Image Files chosen in the browser or dropped on the page. */
     useFiles(list) {
       files = [...list].filter(W.isImageFile);
-      job = null; saveHandle = null; savedPath = '';
+      job = null; saveHandle = null; dirHandle = null; savedPath = '';
       return files.length;
     },
+    /** Several images: one ZIP ('zip') or one .webp file each ('files'). */
+    setLayout(v) {
+      layout = v === 'files' ? 'files' : 'zip';
+      saveHandle = null; dirHandle = null;
+      if (job) job.separate = !job.single && layout === 'files';
+    },
+    get layout() { return layout; },
     get name() { return files.length === 1 ? files[0].name : files.length + ' images'; },
     get serverPath() { return ''; },
 
@@ -54,7 +63,7 @@
       for (const i of order) { const k = webpName(items[i].rel).toLowerCase(); items[i].dup = seen.has(k); seen.add(k); }
       const single = items.length === 1;
       const outName = single ? webpName(items[0].rel) : 'images-webp.zip';
-      job = { items, outputs: new Map(), settings: null, outName, single };
+      job = { items, outputs: new Map(), settings: null, outName, single, separate: !single && layout === 'files' };
       return {
         jobId: 'files', root: single ? items[0].rel : items.length + ' images', zip: true, files: true, single, outName,
         total: items.length, ignored: 0, folders: 1, subdirs: 0,
@@ -68,7 +77,16 @@
     /** Called from the Convert click: asks where to save before anything is converted. */
     async plan(jobId, settings) {
       if (!job) throw new Error('Choose JPG or PNG images first.');
-      if (!saveHandle && typeof window.showSaveFilePicker === 'function') {
+      if (job.separate) {
+        if (!dirHandle && typeof window.showDirectoryPicker === 'function') {
+          try {
+            dirHandle = await window.showDirectoryPicker({ id: 'webp-files-dir', mode: 'readwrite' });
+          } catch (e) {
+            if (e && e.name === 'AbortError') throw new Error('Choose a folder for the WebP files to start.');
+            dirHandle = null; // can't ask: each file is downloaded at the end
+          }
+        }
+      } else if (!saveHandle && typeof window.showSaveFilePicker === 'function') {
         try {
           saveHandle = await window.showSaveFilePicker({
             suggestedName: job.outName, id: 'webp-files-out',
@@ -87,7 +105,7 @@
 
     async convert(jobId, i) {
       const it = job.items[i];
-      const out = job.single ? webpName(it.rel) : job.outName + ' › ' + webpName(it.rel);
+      const out = job.single || job.separate ? webpName(it.rel) : job.outName + ' › ' + webpName(it.rel);
       try {
         if (it.dup) return { i, status: 'skip', out, reason: 'Duplicate name: another image already makes ' + webpName(it.rel) + '.' };
         if (isWebp(it.rel)) {
@@ -101,7 +119,7 @@
         const s = job.settings;
         const q = s.smallQ && blob.size < s.smallKB * 1024 ? 100 : s.quality;
         const r = await W.converterPool.run({ blob, quality: q, settings: s });
-        const crc = job.single ? 0 : W.ZipLib.crc32(new Uint8Array(await r.blob.arrayBuffer()));
+        const crc = job.single || job.separate ? 0 : W.ZipLib.crc32(new Uint8Array(await r.blob.arrayBuffer()));
         job.outputs.set(i, { name: webpName(it.rel), blob: r.blob, crc });
         return { i, status: 'ok', out, origW: r.origW, origH: r.origH, outW: r.outW, outH: r.outH, outSize: r.blob.size, quality: r.quality || q };
       } catch (e) {
@@ -121,6 +139,23 @@
     async finalize() {
       if (!job || !job.outputs.size) return null;
       const outs = [...job.outputs.entries()].sort((a, b) => a[0] - b[0]).map(([, f]) => f);
+      if (job.separate) {
+        const size = outs.reduce((t, f) => t + f.blob.size, 0);
+        const label = outs.length + ' WebP file' + (outs.length === 1 ? '' : 's');
+        if (dirHandle) {
+          for (const f of outs) {
+            const fh = await dirHandle.getFileHandle(f.name, { create: true });
+            const w = await fh.createWritable();
+            try { await w.write(f.blob); await w.close(); } catch (e) { try { await w.abort(); } catch (x) { /* ignore */ } throw e; }
+          }
+          savedPath = 'the folder ' + dirHandle.name;
+          return { name: label, path: savedPath, size, separate: true };
+        }
+        // no folder window: download one by one (the browser may ask to allow several downloads)
+        for (const f of outs) { download(f.blob, f.name); await new Promise((r) => setTimeout(r, 250)); }
+        savedPath = label;
+        return { name: label, path: label, size, downloaded: true, separate: true };
+      }
       const blob = job.single ? outs[0].blob : W.ZipLib.buildZip(outs);
       if (saveHandle) {
         const w = await saveHandle.createWritable();
