@@ -111,6 +111,14 @@
     const cap = scan && scan.zip
       ? 'Saved as a new ZIP, <b>' + esc(scan.outName) + '</b>. Inside it, each folder gets its own webp folder. The original ZIP isn\'t changed.'
       : 'Each folder gets its own webp folder. File names stay the same.';
+    if (scan && scan.files) {
+      const one = scan.items[0] ? scan.items[0].rel : 'photo.jpg';
+      $('tree').innerHTML = '<span class="cap">' + (scan.single
+        ? 'Saved as <b>' + esc(scan.outName) + '</b> (you choose where, or it goes to Downloads). The original isn\'t changed.'
+        : 'Saved together as <b>' + esc(scan.outName) + '</b> (you choose where, or it goes to Downloads). The originals aren\'t changed.') + '</span>'
+        + '<span class="t">' + esc(one) + '</span><span class="arrow">→</span><span class="t w">' + esc(webp(one).replace(/\.webp$/i, '') + '.webp') + '</span>';
+      return;
+    }
     $('tree').innerHTML =
       '<span class="cap">' + cap + '</span>'
       + '<span class="t f">' + esc(root) + sep + '</span><span class="arrow"></span><span class="t w">' + esc(root) + sep + 'webp' + sep + '</span>'
@@ -146,7 +154,7 @@
       state.job = r;
       save();
       const folders = new Set(r.items.map((it) => W.folderOf(it.rel))).size;
-      box.innerHTML = '<b>' + W.fmtNum(r.total) + ' images</b> in ' + W.fmtNum(folders) + ' folder' + (folders === 1 ? '' : 's') + ', ' + W.fmtBytes(r.totalSize) + '. '
+      box.innerHTML = '<b>' + W.fmtNum(r.total) + ' image' + (r.total === 1 ? '' : 's') + '</b>' + (r.files ? '' : ' in ' + W.fmtNum(folders) + ' folder' + (folders === 1 ? '' : 's')) + ', ' + W.fmtBytes(r.totalSize) + '. '
         + (r.total ? 'Average image size: <b>' + (r.totalSize / r.total / 1048576).toFixed(r.totalSize / r.total < 1048576 ? 2 : 1) + ' MB</b>. ' : '')
         + bigInfo(r.items)
         + (r.copies ? W.fmtNum(r.copies) + ' already WebP, copied into the webp folder as they are. ' : '')
@@ -157,7 +165,8 @@
       $('btnStart').textContent = 'Convert ' + W.fmtNum(r.total) + ' images';
       $('btnStart').disabled = r.total === 0;
       $('dropTitle').textContent = path;
-      $('dropSub').textContent = r.zip ? 'Click to choose a folder, or drop another ZIP here.' : 'Click to choose a different folder.';
+      $('dropSub').textContent = r.files ? 'Drop more images here to replace this list, or click to choose a folder.' : r.zip ? 'Click to choose a folder, or drop another ZIP here.' : 'Click to choose a different folder.';
+      if (r.files) $('btnStart').textContent = r.total === 1 ? 'Convert image' : 'Convert ' + W.fmtNum(r.total) + ' images';
       renderTree(r);
       if (r.total === 0) toast(r.zip ? 'No JPG or PNG images found in this ZIP.' : 'No JPG or PNG images found in this folder.');
     } catch (e) {
@@ -240,6 +249,29 @@
     if (p) setPath(p, { quiet: true });
   }
 
+  /* ---------- single images ---------- */
+  function chooseImages() {
+    if (W.api.demo) { toast('Converting images needs the real tool (start.bat) or the web version.'); return; }
+    if (state.running) return;
+    $('imgInput').value = '';
+    $('imgInput').click();
+  }
+
+  function openImageFiles(list) {
+    if (!list || !list.length) return;
+    if (W.api.demo) { toast('Converting images needs the real tool (start.bat) or the web version.'); return; }
+    const n = W.FilesJob.useFiles(list);
+    if (!n) { toast('Choose JPG, PNG or WebP images.'); return; }
+    if (n < list.length) toast((list.length - n) + ' file' + (list.length - n === 1 ? ' isn\'t an image' : 's aren\'t images') + ' and will be ignored.');
+    W.api = W.FilesJob;
+    $('srcPath').value = W.FilesJob.name;
+    $('srcPath').readOnly = true;
+    $('btnClear').hidden = true;
+    $('pathNote').hidden = true;
+    showPane('idle'); $('results').hidden = true;
+    scan();
+  }
+
   /* ---------- ZIP files ---------- */
   function chooseZip() {
     if (W.api.demo) { toast('ZIP files need the real tool (start.bat) or the web version.'); return; }
@@ -280,8 +312,10 @@
     if (state.running) return;
     const item = e.dataTransfer.items && e.dataTransfer.items[0];
     const file = e.dataTransfer.files && e.dataTransfer.files[0];
+    const dropped = [...(e.dataTransfer.files || [])]; // read now: the list is emptied after the first await
     if (item && item.kind === 'file' && typeof item.getAsFileSystemHandle === 'function' && W.canUseOwnFolders && !W.api.demo) {
-      const h = await item.getAsFileSystemHandle();
+      let h = null;
+      try { h = await item.getAsFileSystemHandle(); } catch (x) { h = null; }
       if (h && h.kind === 'directory') {
         try {
           if ((await h.requestPermission({ mode: 'readwrite' })) !== 'granted') { toast('The browser needs permission to save the WebP files in this folder.'); return; }
@@ -294,7 +328,9 @@
       }
     }
     if (file && /\.zip$/i.test(file.name)) { openZipFile(file); return; }
-    toast('Drop a folder or a .zip file here.');
+    const imgs = dropped.filter(W.isImageFile);
+    if (imgs.length) { openImageFiles(imgs); return; }
+    toast('Drop JPG or PNG images, a folder or a .zip file here.');
   }
 
   async function pasteFromClipboard() {
@@ -421,7 +457,7 @@
     const missing = R.rows.filter((r) => r.verify === 'missing' || r.verify === 'invalid' || (r.status === 'wait' && r.verify !== 'dup'));
     $('doneKicker').textContent = info && info.cancelled ? 'Stopped' : 'Finished in ' + dur(info ? info.elapsed : 0);
     $('doneKicker').classList.toggle('warn', !!(info && info.cancelled) || s.fail > 0);
-    $('doneHead').textContent = W.fmtNum(s.ok) + ' image' + (s.ok === 1 ? '' : 's') + ' converted in ' + W.fmtNum(folders) + ' folder' + (folders === 1 ? '' : 's');
+    $('doneHead').textContent = W.fmtNum(s.ok) + ' image' + (s.ok === 1 ? '' : 's') + (W.api.files ? ' converted' : ' converted in ' + W.fmtNum(folders) + ' folder' + (folders === 1 ? '' : 's'));
     $('doneSub').textContent = [s.copied ? W.fmtNum(s.copied) + ' WebP copied' : '', s.skip ? W.fmtNum(s.skip) + ' skipped' : '', s.fail ? W.fmtNum(s.fail) + ' failed' : '', 'saved ' + W.fmtBytes(Math.max(0, s.saved)) + ' (' + s.savedPct + '%)'].filter(Boolean).join(', ') + '.';
     const cb = $('checkBox');
     if (missing.length) {
@@ -435,7 +471,7 @@
       $('btnMissing').onclick = () => start(missing.map((r) => r.i));
     } else {
       cb.className = 'check ok';
-      cb.textContent = W.api.zip ? 'Checked: every image has its WebP in the new ZIP.' : 'Checked: every image has its WebP in the right folder.';
+      cb.textContent = W.api.files ? 'Checked: every image has its WebP.' : W.api.zip ? 'Checked: every image has its WebP in the new ZIP.' : 'Checked: every image has its WebP in the right folder.';
     }
     if (W.api.zip && state.zipOut) {
       const z = state.zipOut;
@@ -443,7 +479,7 @@
         ? '<br><span class="warn">The ZIP wasn\'t saved: ' + esc(z.error) + '</span>'
         : '<br>' + (z.downloaded ? 'Downloaded as ' : 'Saved as ') + '<b>' + esc(z.path || z.name) + '</b>.');
     }
-    $('btnOpen').textContent = W.api.zip ? (W.api.serverPath ? 'Show the ZIP' : 'Where is the ZIP?') : 'Open output folder';
+    $('btnOpen').textContent = W.api.files ? 'Where is it saved?' : W.api.zip ? (W.api.serverPath ? 'Show the ZIP' : 'Where is the ZIP?') : 'Open output folder';
     $('btnOpen').hidden = !W.api.zip && !!W.web;
     const bigger = R.rows.filter((r) => R.isBigger(r));
     const bb = $('biggerBox');
@@ -482,6 +518,7 @@
     try {
       const r = await W.api.openFolder(state.job.jobId, rel || '');
       toast(r.demo ? 'In the real tool this opens the folder in Explorer.'
+        : W.api.files ? 'Saved as ' + r.path + (state.zipOut && state.zipOut.downloaded ? ' in your Downloads folder.' : ' where you chose to save it.')
         : r.zip ? 'The WebP ZIP was saved as ' + r.path + (state.zipOut && state.zipOut.downloaded ? ' in your Downloads folder.' : ' where you chose to save it.')
         : r.device ? 'Saved on this device in ' + r.path
         : r.remote ? 'Saved on the main computer in ' + r.path : 'Opened ' + r.path);
@@ -498,6 +535,15 @@
     $('drop').addEventListener('click', chooseFolder);
     $('btnPaste').addEventListener('click', pasteFromClipboard);
     $('btnZip').addEventListener('click', chooseZip);
+    $('btnImages').addEventListener('click', chooseImages);
+    $('imgInput').addEventListener('change', (e) => openImageFiles(e.target.files ? [...e.target.files] : []));
+    // paste copied images (e.g. a screenshot) with Ctrl+V
+    document.addEventListener('paste', (e) => {
+      if (state.running || e.target === $('srcPath') || !e.clipboardData) return;
+      const imgs = [...e.clipboardData.files].filter(W.isImageFile)
+        .map((f, k) => (f.name && f.name !== 'image.png') ? f : new File([f], 'pasted-' + (k + 1) + '.' + (f.type === 'image/jpeg' ? 'jpg' : 'png'), { type: f.type }));
+      if (imgs.length) { e.preventDefault(); openImageFiles(imgs); }
+    });
     $('zipInput').addEventListener('change', (e) => openZipFile(e.target.files && e.target.files[0]));
     // drop a ZIP or folder anywhere on the page
     document.addEventListener('dragover', (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { e.preventDefault(); $('drop').classList.add('over'); } });
@@ -567,12 +613,12 @@
       $('btnPaste').hidden = true;
       $('srcPath').value = '';
       $('srcPath').readOnly = true;
-      $('srcPath').placeholder = 'Choose a folder or ZIP on this device';
+      $('srcPath').placeholder = 'Choose a folder, ZIP or images on this device';
       $('btnClear').hidden = true;
       if (!W.canUseOwnFolders) {
         const note = $('previewNote');
         note.hidden = false;
-        note.textContent = 'This browser can\'t open folders, but ZIP files work. For folders, use Chrome or Edge on a computer.';
+        note.textContent = 'This browser can\'t open folders, but images and ZIP files work. For folders, use Chrome or Edge on a computer.';
       }
       return;
     }

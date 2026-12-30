@@ -11,9 +11,9 @@
 
 <header class="top">
   <div class="top-in">
-    <a class="brand" href="https://verzdesign.com" target="_blank" rel="noopener" aria-label="Verz Design">
-      <img src="assets/verz-logo.png" alt="verzdesign" width="160" height="32">
-    </a>
+    <div class="brand">
+      <img src="assets/verz-logo.png" alt="Verz Design" width="160" height="32">
+    </div>
     <div class="app-name">
       <strong>Bulk Image to WebP Converter</strong>
       <span>Version 1.0.0</span>
@@ -33,7 +33,7 @@
 <main class="wrap">
   <section class="intro">
     <h1>Convert JPG and PNG to WebP, right on this computer.</h1>
-    <p>Choose a folder or a ZIP file. Images are resized to fit inside your maximum size, never cropped or stretched, and saved next to the originals in a <b>webp</b> folder (or in a new ZIP). Nothing is uploaded.</p>
+    <p>Choose a folder, a ZIP file or just a few images (or drag them onto the page). Images are resized to fit inside your maximum size, never cropped or stretched, and saved next to the originals in a <b>webp</b> folder, in a new ZIP, or downloaded. Nothing is uploaded.</p>
   </section>
 
   <div class="layout">
@@ -48,6 +48,11 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4.5l2 2H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
               Choose folder…
             </button>
+            <button type="button" class="btn-quiet" id="btnImages" title="Convert one or more JPG or PNG images">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M6 16l4-5 3 3.5 2-2.5 3 4z"/><circle cx="9" cy="9" r="1.5"/></svg>
+              Choose images…
+            </button>
+            <input type="file" id="imgInput" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple hidden>
             <button type="button" class="btn-quiet" id="btnZip" title="Convert the images inside a .zip file into a new ZIP">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M11 3v2h2v2h-2v2h2v2h-2v2.5"/><rect x="10" y="13.5" width="4" height="4" rx="1"/></svg>
               Choose ZIP…
@@ -153,7 +158,7 @@
             <rect x="30" y="34" width="44" height="34" rx="5" class="p2"/>
             <path d="M36 62l10-12 7 8 5-6 10 10H36z" class="p3"/><circle cx="44" cy="44" r="4" class="p3"/>
           </svg>
-          <span class="drop-t" id="dropTitle">Choose a folder, or drop a folder or ZIP here</span>
+          <span class="drop-t" id="dropTitle">Choose a folder, or drop images, a folder or a ZIP here</span>
           <span class="drop-s" id="dropSub">JPG, JPEG and PNG are converted, existing WebP files are copied. Originals are never changed.</span>
         </button>
         <div class="ready" id="ready">
@@ -266,6 +271,7 @@
 <script src="js/device-backend.js"></script>
 <script src="js/zip.js"></script>
 <script src="js/zip-backend.js"></script>
+<script src="js/files-backend.js"></script>
 <script src="js/api.js"></script>
 <script src="js/folder-browser.js"></script>
 <script src="js/results.js"></script>

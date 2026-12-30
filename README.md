@@ -5,8 +5,8 @@ Everything happens in the browser on the computer you're using: images are never
 
 ## Web version (no install)
 
-Open the GitHub Pages link in **Chrome or Edge on a computer**, then **Choose folder…** or **Choose ZIP…**
-(or drop a folder or ZIP on the page). Each person's own computer does the work, and the files are saved on
+Open the GitHub Pages link in **Chrome or Edge on a computer**, then **Choose folder…**, **Choose ZIP…** or **Choose images…**
+(or drop a folder, a ZIP or images on the page). Each person's own computer does the work, and the files are saved on
 that computer. Typed/pasted paths and "Open in Explorer" need the local version below.
 
 ## Local version
@@ -55,6 +55,13 @@ The first time you use network mode, Windows Firewall asks about Node.js: allow 
 - After converting, every image is checked to have a valid WebP; "Try again" re-runs only the missing ones.
 - Report on screen (per folder and per image); "Save report to folder" writes a CSV into the top `webp` folder.
 
+## Single images
+
+- **Choose images…**, drag JPG/PNG files onto the page, or paste a copied image with Ctrl+V.
+- One image is saved as `photo.webp`. Several images are saved together as `images-webp.zip`.
+- Chrome asks where to save when you press Convert (other browsers download it). The same size and
+  quality settings are used, and the originals are only read.
+
 ## ZIP files
 
 - **Choose ZIP…**, drop a `.zip` on the page, or (local version) paste the path of a `.zip`.
@@ -77,6 +84,6 @@ The first time you use network mode, Windows Firewall asks about Node.js: allow 
 via a temp file + rename. The browser decodes, resizes and encodes in Web Workers (`js/worker.js`), a few images
 at a time, so thousands of images don't fill memory.
 
-- `index.html`, `css/`, `js/` — interface (`js/zip.js` reads and writes ZIP files, `js/zip-backend.js` runs ZIP mode)
+- `index.html`, `css/`, `js/` — interface (`js/zip.js` reads and writes ZIP files, `js/zip-backend.js` runs ZIP mode, `js/files-backend.js` runs single-image mode)
 - `server/server.js` — local engine
 - `tools/pick-folder.ps1` — Windows folder window
